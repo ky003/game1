@@ -1215,14 +1215,22 @@ html_template = r"""<!DOCTYPE html>
     const rows = Math.floor((H * 0.88) / (bubbleR * 1.92));
     targetCount = Math.max(30, Math.min(48, Math.round(cols * rows * 0.96)));
   }
-  window.addEventListener("resize", () => {
+  function syncBoardSize(force = false) {
+    const rect = boardWrap.getBoundingClientRect();
+    const nw = Math.max(260, rect.width);
+    const nh = Math.max(260, rect.height);
+    if (!force && Math.abs(nw - W) < 0.5 && Math.abs(nh - H) < 0.5) return;
     resizeBoard();
     for (const b of balls) {
       b.r = b.isBomb ? bubbleR * 0.96 : bubbleR;
-      b.x = Math.max(b.r, Math.min(W - b.r, b.x));
-      b.y = Math.min(H - b.r, b.y);
+      b.x = Math.max(b.r + 3, Math.min(W - b.r - 3, b.x));
+      b.y = Math.min(H - b.r - 4, b.y);
     }
-  });
+  }
+  window.addEventListener("resize", () => syncBoardSize(true));
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => syncBoardSize(false)).observe(boardWrap);
+  }
 
   /* ================= Spawning ================= */
   function randomType() {
@@ -1939,6 +1947,8 @@ html_template = r"""<!DOCTYPE html>
   /* ================= Lifecycle ================= */
   function startGame() {
     sfx.unlock();
+    state = "playing";
+    questBar.classList.toggle("show", mode === "quest");
     applyTheme();
     resizeBoard();
     balls = [];
@@ -1979,8 +1989,6 @@ html_template = r"""<!DOCTYPE html>
     resultOverlay.classList.add("hidden");
 
     refillBoard(true);
-    state = "playing";
-    questBar.classList.toggle("show", mode === "quest");
     updateHUD();
     sfx.chime(587.33, 0.14, 0.08, "triangle");
     setTimeout(() => sfx.chime(880, 0.18, 0.08, "sine"), 70);
@@ -2134,6 +2142,7 @@ html_template = r"""<!DOCTYPE html>
       return bm.life > 0;
     });
 
+    syncBoardSize(false);
     render();
     requestAnimationFrame(loop);
   }
